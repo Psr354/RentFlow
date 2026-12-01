@@ -276,7 +276,7 @@ function generateMonthlyInvoices(targetMonthYear = null, targetDueYm = null) {
     db.exec('BEGIN IMMEDIATE;');
     try {
         for (const r of occupiedRooms) {
-            const exists = existsStmt.get(r.id, month_year);
+            const exists = existsStmt.get(r.id, monthYear);
             if (!exists) {
                 const [y, m] = ym.split('-').map(Number);
                 const maxDays = new Date(y, m, 0).getDate();
@@ -285,7 +285,7 @@ function generateMonthlyInvoices(targetMonthYear = null, targetDueYm = null) {
                 const dueDate = `${ym}-${dayStr}`;
                 const invId = `INV-${ym.replace('-', '')}-${r.number.replace(/\s+/g, '').toUpperCase()}-${crypto.randomBytes(4).toString('hex')}`;
                 const token = crypto.randomBytes(12).toString('hex');
-                insertStmt.run(invId, r.id, month_year, r.price, dueDate, token, new Date().toISOString());
+                insertStmt.run(invId, r.id, monthYear, r.price, dueDate, token, new Date().toISOString());
                 createdCount++;
             }
         }

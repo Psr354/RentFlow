@@ -366,6 +366,21 @@ async function testTraceFundCommands() {
                 assert.strictEqual(checkRoom.price, 2500000);
                 assert.strictEqual(checkRoom.tenant_name, 'Tester CRUD');
 
+                // 11.1b Mass invoice generation should create an invoice for the selected period
+                const generatedMonthYear = 'Desember 2098';
+                const generatedInvoicesRes = await makeRequest(port, 'POST', '/api/invoices/generate-monthly', {
+                    month_year: generatedMonthYear,
+                    due_month_year: '2098-12'
+                });
+                assert.strictEqual(generatedInvoicesRes.statusCode, 200);
+                assert.strictEqual(generatedInvoicesRes.body.success, true);
+                assert.strictEqual(generatedInvoicesRes.body.count, 1);
+                const generatedInvoice = appDb.prepare(
+                    'SELECT id FROM invoices WHERE room_id = ? AND month_year = ? AND deleted_at IS NULL'
+                ).get(testRoomId, generatedMonthYear);
+                assert(generatedInvoice, 'Tagihan massal harus tersimpan untuk periode yang dipilih');
+                appDb.prepare('DELETE FROM invoices WHERE id = ?').run(generatedInvoice.id);
+
                 // 11.2 Invoices & Payments CRUD
                 const testInvId = 'test-inv-crud';
                 const postInv = await makeRequest(port, 'POST', '/api/invoices', {
