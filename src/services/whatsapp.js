@@ -21,7 +21,7 @@ const { getUnifiedTransactions, getTraceFundAnalytics } = require('./tracefund')
 const { allocatePaymentFIFO, findTargetInvoiceForRoom, findPaidInvoiceForRoom } = require('./billing');
 const { createAuthToken } = require('../utils/security');
 
-let makeWASocket, useMultiFileAuthState, DisconnectReason;
+let makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion, fetchLatestBaileysVersion, Browsers;
 let QRCode;
 let pino;
 try {
@@ -29,6 +29,9 @@ try {
     makeWASocket = b.default || b.makeWASocket;
     useMultiFileAuthState = b.useMultiFileAuthState;
     DisconnectReason = b.DisconnectReason;
+    fetchLatestWaWebVersion = b.fetchLatestWaWebVersion;
+    fetchLatestBaileysVersion = b.fetchLatestBaileysVersion;
+    Browsers = b.Browsers;
     QRCode = require('qrcode');
     pino = require('pino');
 } catch (e) {
@@ -48,11 +51,29 @@ async function initWhatsAppClient() {
     }
 
     try {
+        try { waSocket?.end?.(); } catch (_) {}
         const { state, saveCreds } = await useMultiFileAuthState(WA_SESSION_DIR);
+
+        let version;
+        try {
+            if (fetchLatestWaWebVersion) {
+                const res = await fetchLatestWaWebVersion();
+                if (res?.version) version = res.version;
+            }
+        } catch (_) {}
+        if (!version && fetchLatestBaileysVersion) {
+            try {
+                const res = await fetchLatestBaileysVersion();
+                if (res?.version) version = res.version;
+            } catch (_) {}
+        }
+
         waSocket = makeWASocket({
             logger: pino ? pino({ level: 'silent' }) : undefined,
             auth: state,
-            printQRInTerminal: false
+            printQRInTerminal: false,
+            ...(version ? { version } : {}),
+            ...(Browsers ? { browser: Browsers.ubuntu('Chrome') } : {})
         });
 
         waSocket.ev.on('creds.update', saveCreds);
@@ -79,11 +100,12 @@ async function initWhatsAppClient() {
 
             if (connection === 'close') {
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
+                const errMsg = lastDisconnect?.error?.message || '';
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                 waStatus = 'DISCONNECTED';
                 waQrDataUrl = null;
                 waConnectedUser = null;
-                console.log(`Koneksi WhatsApp terputus. Alasan: ${statusCode}. Mencoba sambung ulang: ${shouldReconnect}`);
+                console.log(`Koneksi WhatsApp terputus. Alasan: ${statusCode}${errMsg ? ` (${errMsg})` : ''}. Mencoba sambung ulang: ${shouldReconnect}`);
 
                 if (shouldReconnect) {
                     clearTimeout(waReconnectTimer);
