@@ -121,8 +121,8 @@ async function initWhatsAppClient() {
                 if (!text || !text.trim()) continue;
                 const trimmed = text.trim();
 
-                // Di dalam grup WhatsApp, tangani jika diawali '#' / '/' atau kata kunci perintah
-                if (isGroup && !trimmed.startsWith('#') && !trimmed.startsWith('/') && !/^(keluar|masuk|saldo|budget|anggaran|kategori|batal|hapus|ekspor|csv|bantuan|menu|help|status|cek|keluhan|komplain|riwayat|lunas|bayar|list|daftar|rekap|tahunan|ringkasan|analisis|total)/i.test(trimmed)) {
+                // Di dalam grup WhatsApp, tangani hanya jika diawali '#'
+                if (isGroup && !trimmed.startsWith('#')) {
                     continue;
                 }
 
@@ -151,7 +151,7 @@ async function initWhatsAppClient() {
 
                 // Jika pesan dari nomor bot sendiri (fromMe)
                 if (msg.key.fromMe) {
-                    if (!trimmed.startsWith('#') && !trimmed.startsWith('/') && !/^(keluar|masuk|saldo|budget|anggaran|kategori|batal|hapus|ekspor|csv|bantuan|menu|help|status)/i.test(trimmed)) continue;
+                    if (!trimmed.startsWith('#')) continue;
                     if (!isGroup) {
                         const isSelf = authorizedOwners.some(o => remoteJid.includes(o)) || (myJid && remoteJid.includes(myJid));
                         if (!isSelf) continue;
@@ -194,6 +194,9 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     let registeredGroupId = settings.wa_group_id || '';
 
     const trimmed = text.trim();
+    if (!trimmed.startsWith('#')) {
+        return { success: false, message: 'Perintah harus diawali #' };
+    }
 
     const safeSend = async (replyMsg) => {
         if (!waSocket || !remoteJid) return;
@@ -210,7 +213,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     };
 
     // 1. Menu / Bantuan
-    if (/^#?(menu|bantuan|help)$/i.test(trimmed)) {
+    if (/^#(menu|bantuan|help)$/i.test(trimmed)) {
         if (isGroup && !registeredGroupId && isOwner) {
             setSetting('wa_group_id', remoteJid);
             registeredGroupId = remoteJid;
@@ -252,7 +255,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 2. Pendaftaran Grup Keluarga: #daftargrup atau #setgrup
-    if (isGroup && /^#?(daftargrup|setgrup)$/i.test(trimmed)) {
+    if (isGroup && /^#(daftargrup|setgrup)$/i.test(trimmed)) {
         if (!isOwner) {
             const replyText = 'Perintah pendaftaran grup hanya dapat dijalankan oleh nomor pemilik terdaftar.';
             await safeSend(replyText);
@@ -274,7 +277,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 3. Lepas Tautan Grup: #hapusgrup atau #putusgrup
-    if (isGroup && /^#?(hapusgrup|putusgrup)$/i.test(trimmed)) {
+    if (isGroup && /^#(hapusgrup|putusgrup)$/i.test(trimmed)) {
         if (!isOwner) {
             await safeSend('Perintah melepas grup hanya dapat dijalankan oleh nomor pemilik terdaftar.');
             return { success: false, message: 'Bukan pemilik' };
@@ -300,7 +303,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 3. Catat Pengeluaran: #keluar [Nominal] [Kategori opsional] [Keterangan]
-    const expenseMatch = trimmed.match(/^#?(?:keluar)(?:\s+(.+))?$/i);
+    const expenseMatch = trimmed.match(/^#(?:keluar)(?:\s+(.+))?$/i);
     if (expenseMatch) {
         const rawArgs = expenseMatch[1] ? expenseMatch[1].trim() : '';
         const parsed = parseExpenseCommand(rawArgs);
@@ -358,7 +361,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 4. Catat Pemasukan Non-Sewa: #masuk [Nominal] [Keterangan]
-    const masukMatch = trimmed.match(/^#?(?:masuk)(?:\s+(.+))?$/i);
+    const masukMatch = trimmed.match(/^#(?:masuk)(?:\s+(.+))?$/i);
     if (masukMatch) {
         const rawArgs = masukMatch[1] ? masukMatch[1].trim() : '';
         const parsed = parseIncomeCommand(rawArgs);
@@ -402,7 +405,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 5. Batalkan Pengeluaran: #batal atau #hapus
-    const batalMatch = trimmed.match(/^#?(?:batal|hapus)(?:\s+(.+))?$/i);
+    const batalMatch = trimmed.match(/^#(?:batal|hapus)(?:\s+(.+))?$/i);
     if (batalMatch) {
         const targetQuery = batalMatch[1] ? batalMatch[1].trim() : '';
         let target = null;
@@ -434,7 +437,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 6. Cek Saldo & Arus Kas: #saldo
-    if (/^#?saldo$/i.test(trimmed)) {
+    if (/^#saldo$/i.test(trimmed)) {
         const { transactions, current_balance } = getUnifiedTransactions();
         const currentMonth = getTodayWIB().slice(0, 7);
         const thisMonth = transactions.filter(t => t.date.startsWith(currentMonth));
@@ -462,7 +465,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 7. Cek / Atur Anggaran: #budget atau #anggaran
-    const budgetMatch = trimmed.match(/^#?(?:budget|anggaran)(?:\s+(.+))?$/i);
+    const budgetMatch = trimmed.match(/^#(?:budget|anggaran)(?:\s+(.+))?$/i);
     if (budgetMatch) {
         const rawArg = budgetMatch[1] ? budgetMatch[1].trim() : '';
         const my = parseMonthYearInput(rawArg);
@@ -518,7 +521,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 8. Rincian Kategori: #kategori [Bulan opsional]
-    const katMatch = trimmed.match(/^#?kategori(?:\s+(.+))?$/i);
+    const katMatch = trimmed.match(/^#kategori(?:\s+(.+))?$/i);
     if (katMatch) {
         const my = parseMonthYearInput(katMatch[1]);
         const rows = db.prepare(`
@@ -547,7 +550,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 9. Rekapitulasi Pembayaran: #list atau #daftar atau #rekap
-    if (/^#?(list|daftar|rekap)$/i.test(trimmed)) {
+    if (/^#(list|daftar|rekap)$/i.test(trimmed)) {
         const rooms = db.prepare('SELECT * FROM rooms WHERE deleted_at IS NULL ORDER BY number ASC').all();
         const allInvoices = db.prepare(`
             SELECT i.*,
@@ -650,7 +653,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 10. Cek Status: #status atau #cek
-    if (/^#?(status|cek)$/i.test(trimmed)) {
+    if (/^#(status|cek)$/i.test(trimmed)) {
         const rooms = db.prepare('SELECT * FROM rooms WHERE deleted_at IS NULL').all();
         const total = rooms.length;
         const occupied = rooms.filter(r => r.status === 'TERISI').length;
@@ -693,7 +696,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 11. Pelunasan / Cicilan Sewa: #lunas atau #bayar
-    const lunasMatch = trimmed.match(/^#?(?:lunas|bayar)\s+([0-9a-zA-Z\.\-]+)(?:\s+(.+))?$/i);
+    const lunasMatch = trimmed.match(/^#(?:lunas|bayar)\s+([0-9a-zA-Z\.\-]+)(?:\s+(.+))?$/i);
     if (lunasMatch) {
         const queryUnit = lunasMatch[1].trim();
         const rawRest = lunasMatch[2] ? lunasMatch[2].trim() : '';
@@ -777,7 +780,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 12. Cek Keluhan: #keluhan atau #komplain
-    if (/^#?(keluhan|komplain)$/i.test(trimmed)) {
+    if (/^#(keluhan|komplain)$/i.test(trimmed)) {
         const rows = db.prepare(`
             SELECT c.*, r.number as room_number
             FROM complaints c
@@ -805,7 +808,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 13. Ringkasan Bulanan: #ringkasan
-    const ringkasanMatch = trimmed.match(/^#?ringkasan(?:\s+(.+))?$/i);
+    const ringkasanMatch = trimmed.match(/^#ringkasan(?:\s+(.+))?$/i);
     if (ringkasanMatch) {
         const my = parseMonthYearInput(ringkasanMatch[1]);
         const monthKey = my.monthKey;
@@ -851,7 +854,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 14. Ringkasan Tahunan: #tahunan
-    const tahunanMatch = trimmed.match(/^#?tahunan(?:\s+(\d{4}))?$/i);
+    const tahunanMatch = trimmed.match(/^#tahunan(?:\s+(\d{4}))?$/i);
     if (tahunanMatch) {
         const tTahun = tahunanMatch[1] ? tahunanMatch[1] : getTodayWIB().slice(0, 4);
 
@@ -876,7 +879,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 15. Analisis Lintas Bulan: #analisis
-    if (/^#?analisis$/i.test(trimmed)) {
+    if (/^#analisis$/i.test(trimmed)) {
         const a = getTraceFundAnalytics();
         if (a.months.length === 0) {
             const replyText = 'Belum ada data transaksi untuk dianalisis.';
@@ -908,7 +911,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 16. Total Pengeluaran: #total
-    const totalMatch = trimmed.match(/^#?total(?:\s+(.+))?$/i);
+    const totalMatch = trimmed.match(/^#total(?:\s+(.+))?$/i);
     if (totalMatch) {
         const kw = totalMatch[1] ? totalMatch[1].trim() : '';
         const { transactions } = getUnifiedTransactions({ keyword: kw, type: 'keluar' });
@@ -936,7 +939,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 17. Riwayat: #riwayat
-    if (/^#?riwayat$/i.test(trimmed)) {
+    if (/^#riwayat$/i.test(trimmed)) {
         const { transactions, current_balance } = getUnifiedTransactions();
         const recent = transactions.slice(-10).reverse();
 
@@ -957,7 +960,7 @@ async function handleIncomingWhatsAppMessage(senderPhone, text, remoteJid, origi
     }
 
     // 18. Ekspor CSV: #ekspor atau #csv
-    const eksporMatch = trimmed.match(/^#?(?:ekspor|csv)(?:\s+(.+))?$/i);
+    const eksporMatch = trimmed.match(/^#(?:ekspor|csv)(?:\s+(.+))?$/i);
     if (eksporMatch) {
         const rawArg = eksporMatch[1] ? eksporMatch[1].trim() : '';
         const token = createAuthToken('wa-export', 'export', 30 * 60 * 1000);

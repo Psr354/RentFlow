@@ -216,6 +216,12 @@ async function testTraceFundCommands() {
     assert.strictEqual(resKeluar.success, true, '#keluar harus berhasil dicatat');
     assert.match(resKeluar.replyText, /Pengeluaran berhasil dicatat/);
 
+    // 9.1b Pesan tanpa awalan # (misalnya "keluar" atau "bayar") tidak boleh diproses sebagai perintah
+    const resKeluarTanpaHash = await handleIncomingWhatsAppMessage(ownerPhone, 'keluar 50k beli makan', '12345678-group@g.us', null, true);
+    assert.strictEqual(resKeluarTanpaHash.success, false, 'Pesan grup "keluar" tanpa # tidak boleh diproses sebagai perintah');
+    const resBayarTanpaHash = await handleIncomingWhatsAppMessage(ownerPhone, 'bayar 21-A 500k', '12345678-group@g.us', null, true);
+    assert.strictEqual(resBayarTanpaHash.success, false, 'Pesan grup "bayar" tanpa # tidak boleh diproses sebagai perintah');
+
     // 9.2 Perintah #masuk
     const resMasuk = await handleIncomingWhatsAppMessage(ownerPhone, '#masuk 500k Penjualan kardus bekas', 'test@s.whatsapp.net', null, false);
     assert.strictEqual(resMasuk.success, true, '#masuk harus berhasil dicatat');
